@@ -1,0 +1,150 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:ca713122-dbb5-48b7-8728-ff5e21cba599",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-12T04:00:59Z",
+    "tools": [
+      {
+        "name": "tools/gen_sbom.py",
+        "version": "0.1.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "pkg:pypi/kabu-reorder@0.1.0",
+      "name": "kabu-reorder",
+      "version": "0.1.0",
+      "description": "kabuステーションAPIで期限切れ注文を翌営業日に再発注するツール",
+      "purl": "pkg:pypi/kabu-reorder@0.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "kabu-reorder:requires-python",
+          "value": ">=3.10"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/jpholiday",
+      "name": "jpholiday",
+      "purl": "pkg:pypi/jpholiday",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "kabu-reorder:group",
+          "value": "calendar"
+        },
+        {
+          "name": "kabu-reorder:version-range",
+          "value": ">=0.1.10"
+        },
+        {
+          "name": "kabu-reorder:version-source",
+          "value": "unresolved"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/backtrader",
+      "name": "backtrader",
+      "purl": "pkg:pypi/backtrader",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "kabu-reorder:group",
+          "value": "research"
+        },
+        {
+          "name": "kabu-reorder:version-range",
+          "value": ">=1.9.78.123"
+        },
+        {
+          "name": "kabu-reorder:version-source",
+          "value": "unresolved"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/matplotlib",
+      "name": "matplotlib",
+      "purl": "pkg:pypi/matplotlib",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "kabu-reorder:group",
+          "value": "research"
+        },
+        {
+          "name": "kabu-reorder:version-range",
+          "value": ">=3.8"
+        },
+        {
+          "name": "kabu-reorder:version-source",
+          "value": "unresolved"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pytest@9.1.1",
+      "name": "pytest",
+      "purl": "pkg:pypi/pytest@9.1.1",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "kabu-reorder:group",
+          "value": "dev"
+        },
+        {
+          "name": "kabu-reorder:version-range",
+          "value": ">=8"
+        },
+        {
+          "name": "kabu-reorder:version-source",
+          "value": "installed"
+        }
+      ],
+      "version": "9.1.1"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:pypi/kabu-reorder@0.1.0",
+      "dependsOn": [
+        "pkg:pypi/jpholiday",
+        "pkg:pypi/backtrader",
+        "pkg:pypi/matplotlib",
+        "pkg:pypi/pytest@9.1.1"
+      ]
+    },
+    {
+      "ref": "pkg:pypi/jpholiday",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/backtrader",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/matplotlib",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:pypi/pytest@9.1.1",
+      "dependsOn": []
+    }
+  ]
+}

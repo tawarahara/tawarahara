@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>再発注フローチャート</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="kabuステーションAPIで期限切れになった株式注文を翌営業日に再発注するプログラムの処理フローチャート。設定読み込み、認証、期限切れ注文の検出、再発注、記録の状態を示す。">
+<style>
+/* レイアウト: 1列の文書。上に概要、中央に横スクロール可能な図、下に凡例と状態表 */
+:root {
+  --bg: #f6f8fa; --surface: #ffffff; --fg: #17212b; --muted: #5b6775; --line: #5f6f80;
+  --border: #cfd7df; --accent: #0b6e7c; --accent-soft: #dff1f3;
+  --dec: #fff4d6; --dec-line: #a87400; --term: #e6ebf0; --side: #f1eef9; --side-line: #6c5aa8;
+  --font: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", system-ui, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12171c; --surface: #1a2128; --fg: #e6ebf0; --muted: #9aa7b4; --line: #9aa7b4;
+    --border: #33404c; --accent: #5cc4d1; --accent-soft: #123a40;
+    --dec: #3b3115; --dec-line: #e0b24a; --term: #2a333c; --side: #2b2740; --side-line: #a99be0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12171c; --surface: #1a2128; --fg: #e6ebf0; --muted: #9aa7b4; --line: #9aa7b4;
+  --border: #33404c; --accent: #5cc4d1; --accent-soft: #123a40;
+  --dec: #3b3115; --dec-line: #e0b24a; --term: #2a333c; --side: #2b2740; --side-line: #a99be0;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font);
+  font-size: 15px; line-height: 1.7; }
+.wrap { max-width: 900px; margin: 0 auto; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 24px; }
+h1 { font-size: 24px; line-height: 1.35; margin: 0; text-wrap: balance; }
+h2 { font-size: 17px; margin: 0 0 8px; }
+p { margin: 0; max-width: 46em; }
+.lead { color: var(--muted); }
+code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-soft);
+  padding: 1px 5px; border-radius: 4px; }
+.chart { background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  overflow-x: auto; padding: 8px; }
+.chart svg { display: block; margin: 0 auto; max-width: none; }
+.n { stroke-width: 1.5; }
+.proc { fill: var(--surface); stroke: var(--line); }
+.term { fill: var(--term); stroke: var(--line); }
+.dec { fill: var(--dec); stroke: var(--dec-line); }
+.loop { fill: var(--accent-soft); stroke: var(--accent); }
+.side { fill: var(--side); stroke: var(--side-line); }
+.phase { fill: var(--accent); }
+.rule { stroke: var(--border); stroke-width: 1; stroke-dasharray: 4 4; }
+.e { stroke: var(--line); stroke-width: 1.5; fill: none; }
+.ah { fill: var(--line); }
+.t { fill: var(--fg); font-size: 13.5px; font-weight: 600; text-anchor: middle;
+  dominant-baseline: middle; font-family: var(--font); }
+.ph { fill: var(--bg); }
+.s { fill: var(--muted); font-size: 11px; text-anchor: middle; dominant-baseline: middle;
+  font-family: var(--font); }
+.l { fill: var(--muted); font-size: 11.5px; font-family: var(--font); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; padding: 0; margin: 0;
+  font-size: 13px; color: var(--muted); }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.sw { width: 26px; height: 16px; border: 1.5px solid var(--line); background: var(--surface);
+  border-radius: 3px; flex: none; }
+.sw.term { border-radius: 8px; background: var(--term); }
+.sw.dec { background: var(--dec); border-color: var(--dec-line); transform: skewX(-20deg); }
+.sw.loop { background: var(--accent-soft); border-color: var(--accent); }
+.sw.side { background: var(--side); border-color: var(--side-line); }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border);
+  vertical-align: top; }
+th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>期限切れ注文の再発注フロー</h1>
+    <p class="lead"><code>python -m kabu_reorder run</code> の処理順。<code>scan</code> は前半、
+    <code>reorder</code> は後半だけを実行する。</p>
+  </header>
+
+  <section>
+    <div class="chart"><svg viewBox="0 0 830 2182" width="830" height="2182" role="img" aria-label="期限切れ注文の再発注フローチャート"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs><rect x="85.0" y="16.0" width="330" height="40" rx="20.0" class="n term"/><text x="250" y="37.0" class="t ">開始</text><line x1="250" y1="56.0" x2="250" y2="84.0" class="e" marker-end="url(#a)"/><rect x="85.0" y="86.0" width="330" height="50" rx="6" class="n proc"/><text x="250" y="104.0" class="t ">設定を読み込む</text><text x="250" y="122.0" class="s">.env / 環境変数</text><line x1="250" y1="136.0" x2="250" y2="164.0" class="e" marker-end="url(#a)"/><polygon points="250,166.0 415.0,205.0 250,244.0 85.0,205.0" class="n dec"/><text x="250" y="206.0" class="t ">設定は正しいか</text><line x1="250" y1="244.0" x2="250" y2="272.0" class="e" marker-end="url(#a)"/><line x1="415.0" y1="205.0" x2="498" y2="205.0" class="e" marker-end="url(#a)"/><text x="423.0" y="196.0" class="l">いいえ</text><text x="260" y="259.0" class="l">はい</text><rect x="500.0" y="186.0" width="250" height="38" rx="19.0" class="n term"/><text x="625.0" y="206.0" class="t ">終了(コード 2)</text><rect x="85.0" y="274.0" width="330" height="50" rx="6" class="n proc"/><text x="250" y="292.0" class="t ">POST /token</text><text x="250" y="310.0" class="s">APIパスワードでトークンを取得</text><line x1="250" y1="324.0" x2="250" y2="352.0" class="e" marker-end="url(#a)"/><polygon points="250,354.0 415.0,393.0 250,432.0 85.0,393.0" class="n dec"/><text x="250" y="394.0" class="t ">認証できたか</text><line x1="250" y1="432.0" x2="250" y2="460.0" class="e" marker-end="url(#a)"/><line x1="415.0" y1="393.0" x2="498" y2="393.0" class="e" marker-end="url(#a)"/><text x="423.0" y="384.0" class="l">いいえ</text><text x="260" y="447.0" class="l">はい</text><rect x="500.0" y="374.0" width="250" height="38" rx="19.0" class="n term"/><text x="625.0" y="394.0" class="t ">終了(コード 2)</text><line x1="20" y1="477.0" x2="810" y2="477.0" class="rule"/><rect x="170" y="464.0" width="160" height="26" rx="13" class="phase"/><text x="250" y="478.0" class="t ph">検出(scan)</text><line x1="250" y1="492.0" x2="250" y2="520.0" class="e" marker-end="url(#a)"/><rect x="85.0" y="522.0" width="330" height="50" rx="6" class="n proc"/><text x="250" y="540.0" class="t ">GET /orders</text><text x="250" y="558.0" class="s">現物 product=1・信用 product=2(details=true)</text><line x1="250" y1="572.0" x2="250" y2="600.0" class="e" marker-end="url(#a)"/><polygon points="101.0,602.0 399.0,602.0 415.0,616.0 415.0,642.0 85.0,642.0 85.0,616.0" class="n loop"/><text x="250" y="623.0" class="t ">注文ごとに繰り返す</text><line x1="250" y1="642.0" x2="250" y2="670.0" class="e" marker-end="url(#a)"/><polygon points="250,672.0 415.0,711.0 250,750.0 85.0,711.0" class="n dec"/><text x="250" y="704.0" class="t ">期限切れか</text><text x="250" y="722.0" class="s">State=5・RecType=3・残数量あり</text><line x1="250" y1="750.0" x2="250" y2="778.0" class="e" marker-end="url(#a)"/><line x1="415.0" y1="711.0" x2="498" y2="711.0" class="e" marker-end="url(#a)"/><text x="423.0" y="702.0" class="l">いいえ</text><text x="260" y="765.0" class="l">はい</text><rect x="500.0" y="692.0" width="250" height="38" rx="6" class="n side"/><text x="625.0" y="712.0" class="t ">次の注文へ</text><polyline points="750,711.0 790,711.0 790,1096.0 417.0,1096.0" class="e" marker-end="url(#a)"/><polygon points="250,780.0 415.0,819.0 250,858.0 85.0,819.0" class="n dec"/><text x="250" y="812.0" class="t ">記録済みか</text><text x="250" y="830.0" class="s">元注文IDで照合</text><line x1="250" y1="858.0" x2="250" y2="886.0" class="e" marker-end="url(#a)"/><line x1="415.0" y1="819.0" x2="498" y2="819.0" class="e" marker-end="url(#a)"/><text x="423.0" y="810.0" class="l">はい</text><text x="260" y="873.0" class="l">いいえ</text><rect x="500.0" y="796.0" width="250" height="46" rx="6" class="n side"/><text x="625.0" y="812.0" class="t ">次の注文へ</text><text x="625.0" y="830.0" class="s">二重登録しない</text><polyline points="750,819.0 790,819.0 790,1096.0 417.0,1096.0" class="e" marker-end="url(#a)"/><polygon points="250,888.0 415.0,927.0 250,966.0 85.0,927.0" class="n dec"/><text x="250" y="920.0" class="t ">再発注できるか</text><text x="250" y="938.0" class="s">ザラバ指値・発注済み・上限回数内</text><line x1="250" y1="966.0" x2="250" y2="994.0" class="e" marker-end="url(#a)"/><line x1="415.0" y1="927.0" x2="498" y2="927.0" class="e" marker-end="url(#a)"/><text x="423.0" y="918.0" class="l">いいえ</text><text x="260" y="981.0" class="l">はい</text><rect x="500.0" y="904.0" width="250" height="46" rx="6" class="n side"/><text x="625.0" y="920.0" class="t ">「対象外」として記録</text><text x="625.0" y="938.0" class="s">理由を保存</text><polyline points="750,927.0 790,927.0 790,1096.0 417.0,1096.0" class="e" marker-end="url(#a)"/><rect x="85.0" y="996.0" width="330" height="50" rx="6" class="n proc"/><text x="250" y="1014.0" class="t ">「再発注待ち」として記録</text><text x="250" y="1032.0" class="s">SQLite(元注文IDが主キー)</text><line x1="250" y1="1046.0" x2="250" y2="1074.0" class="e" marker-end="url(#a)"/><polygon points="85.0,1076.0 415.0,1076.0 415.0,1102.0 399.0,1116.0 101.0,1116.0 85.0,1102.0" class="n loop"/><text x="250" y="1097.0" class="t ">繰り返し終わり</text><line x1="250" y1="1116.0" x2="250" y2="1144.0" class="e" marker-end="url(#a)"/><line x1="20" y1="1161.0" x2="810" y2="1161.0" class="rule"/><rect x="170" y="1148.0" width="160" height="26" rx="13" class="phase"/><text x="250" y="1162.0" class="t ph">再発注(reorder)</text><line x1="250" y1="1176.0" x2="250" y2="1204.0" class="e" marker-end="url(#a)"/><polygon points="250,1206.0 415.0,1245.0 250,1284.0 85.0,1245.0" class="n dec"/><text x="250" y="1246.0" class="t ">今日は取引所営業日か</text><line x1="250" y1="1284.0" x2="250" y2="1312.0" class="e" marker-end="url(#a)"/><line x1="415.0" y1="1245.0" x2="498" y2="1245.0" class="e" marker-end="url(#a)"/><text x="423.0" y="1236.0" class="l">いいえ</text><text x="260" y="1299.0" class="l">はい</text><rect x="500.0" y="1226.0" width="250" height="38" rx="19.0" class="n term"/><text x="625.0" y="1246.0" class="t ">終了(コード 0)</text><polygon points="101.0,1314.0 399.0,1314.0 415.0,1328.0 415.0,1354.0 85.0,1354.0 85.0,1328.0" class="n loop"/><text x="250" y="1335.0" class="t ">再発注待ちごとに繰り返す</text><line x1="250" y1="1354.0" x2="250" y2="1382.0" class="e" marker-end="url(#a)"/><polygon points="250,1384.0 415.0,1423.0 250,1462.0 85.0,1423.0" class="n dec"/><text x="250" y="1424.0" class="t ">有効期限の翌日以降か</text><line x1="250" y1="1462.0" x2="250" y2="1490.0" class="e" marker-end="url(#a)"/><line x1="415.0" y1="1423.0" x2="498" y2="1423.0" class="e" marker-end="url(#a)"/><text x="423.0" y="1414.0" class="l">いいえ</text><text x="260" y="1477.0" class="l">はい</text><rect x="500.0" y="1400.0" width="250" height="46" rx="6" class="n side"/><text x="625.0" y="1416.0" class="t ">待機</text><text x="625.0" y="1434.0" class="s">次回の実行で再判定</text><polyline points="750,1423.0 790,1423.0 790,2076.0 417.0,2076.0" class="e" marker-end="url(#a)"/><polygon points="250,1492.0 415.0,1531.0 250,1570.0 85.0,1531.0" class="n dec"/><text x="250" y="1524.0" class="t ">経過日数は上限以内か</text><text x="250" y="1542.0" class="s">既定 7 日</text><line x1="250" y1="1570.0" x2="250" y2="1598.0" class="e" marker-end="url(#a)"/><line x1="415.0" y1="1531.0" x2="498" y2="1531.0" class="e" marker-end="url(#a)"/><text x="423.0" y="1522.0" class="l">いいえ</text><text x="260" y="1585.0" class="l">はい</text><rect x="500.0" y="1512.0" width="250" height="38" rx="6" class="n side"/><text x="625.0" y="1532.0" class="t ">「対象外」として記録</text><polyline points="750,1531.0 790,1531.0 790,2076.0 417.0,2076.0" class="e" marker-end="url(#a)"/><polygon points="250,1600.0 415.0,1639.0 250,1678.0 85.0,1639.0" class="n dec"/><text x="250" y="1640.0" class="t ">--execute の指定ありか</text><line x1="250" y1="1678.0" x2="250" y2="1706.0" class="e" marker-end="url(#a)"/><line x1="415.0" y1="1639.0" x2="498" y2="1639.0" class="e" marker-end="url(#a)"/><text x="423.0" y="1630.0" class="l">いいえ</text><text x="260" y="1693.0" class="l">はい</text><rect x="500.0" y="1616.0" width="250" height="46" rx="6" class="n side"/><text x="625.0" y="1632.0" class="t ">発注内容をログ出力</text><text x="625.0" y="1650.0" class="s">ドライラン(送信しない)</text><polyline points="750,1639.0 790,1639.0 790,2076.0 417.0,2076.0" class="e" marker-end="url(#a)"/><rect x="85.0" y="1708.0" width="330" height="50" rx="6" class="n proc"/><text x="250" y="1726.0" class="t ">状態を「送信中」に更新</text><text x="250" y="1744.0" class="s">異常終了時の二重発注を防ぐ</text><line x1="250" y1="1758.0" x2="250" y2="1786.0" class="e" marker-end="url(#a)"/><rect x="85.0" y="1788.0" width="330" height="50" rx="6" class="n proc"/><text x="250" y="1806.0" class="t ">POST /sendorder</text><text x="250" y="1824.0" class="s">残数量・元の価格で発注</text><line x1="250" y1="1838.0" x2="250" y2="1866.0" class="e" marker-end="url(#a)"/><polygon points="250,1868.0 415.0,1907.0 250,1946.0 85.0,1907.0" class="n dec"/><text x="250" y="1908.0" class="t ">受け付けられたか</text><line x1="250" y1="1946.0" x2="250" y2="1974.0" class="e" marker-end="url(#a)"/><line x1="415.0" y1="1907.0" x2="498" y2="1907.0" class="e" marker-end="url(#a)"/><text x="423.0" y="1898.0" class="l">いいえ</text><text x="260" y="1961.0" class="l">はい</text><rect x="500.0" y="1884.0" width="250" height="46" rx="6" class="n side"/><text x="625.0" y="1900.0" class="t ">「失敗」として記録</text><text x="625.0" y="1918.0" class="s">自動では再送しない</text><polyline points="750,1907.0 790,1907.0 790,2076.0 417.0,2076.0" class="e" marker-end="url(#a)"/><rect x="85.0" y="1976.0" width="330" height="50" rx="6" class="n proc"/><text x="250" y="1994.0" class="t ">「再発注済み」として記録</text><text x="250" y="2012.0" class="s">新しい注文IDを保存</text><line x1="250" y1="2026.0" x2="250" y2="2054.0" class="e" marker-end="url(#a)"/><polygon points="85.0,2056.0 415.0,2056.0 415.0,2082.0 399.0,2096.0 101.0,2096.0 85.0,2082.0" class="n loop"/><text x="250" y="2077.0" class="t ">繰り返し終わり</text><line x1="250" y1="2096.0" x2="250" y2="2124.0" class="e" marker-end="url(#a)"/><rect x="85.0" y="2126.0" width="330" height="40" rx="20.0" class="n term"/><text x="250" y="2139.0" class="t ">終了</text><text x="250" y="2157.0" class="s">失敗あり=コード 1 / なし=コード 0</text></svg></div>
+  </section>
+
+  <section>
+    <ul class="legend">
+      <li><span class="sw term"></span>開始・終了</li>
+      <li><span class="sw"></span>処理</li>
+      <li><span class="sw dec"></span>判断</li>
+      <li><span class="sw loop"></span>繰り返しの始まり・終わり</li>
+      <li><span class="sw side"></span>分岐先(繰り返しの終わりへ進む)</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>記録の状態</h2>
+    <div class="tbl"><table>
+      <tr><th>状態</th><th>意味</th><th>次回実行時の扱い</th></tr>
+      <tr><td><code>pending</code></td><td>再発注待ち</td><td>有効期限の翌日以降の営業日に発注する</td></tr>
+      <tr><td><code>sending</code></td><td>送信を開始したが結果が未確定</td><td>再送しない。注文照会で確認する</td></tr>
+      <tr><td><code>sent</code></td><td>再発注済み。新しい注文IDを保存</td><td>何もしない</td></tr>
+      <tr><td><code>failed</code></td><td>発注がエラーになった</td><td>再送しない。理由を確認する</td></tr>
+      <tr><td><code>skipped</code></td><td>自動再発注の対象外。理由を保存</td><td>何もしない</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>図にない制限</h2>
+    <p>1回の実行で送信する件数には上限がある(既定 20 件)。超えた分は <code>pending</code> のまま次回に持ち越す。</p>
+  </section>
+</div>
+</body>
+</html>
