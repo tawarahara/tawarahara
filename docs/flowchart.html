@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音声文字起こし 処理フロー</title>
+<style>
+:root {
+  --bg:#f7f7f4; --fg:#1f2328; --muted:#5c6470; --line:#6b7280; --card:#ffffff; --border:#d6d9de;
+  --proc:#ffffff; --proc-b:#3b6ea8; --dec:#fff6dc; --dec-b:#b07d12; --term:#e3efe6; --term-b:#2f7d4f;
+  --err:#fbe6e4; --err-b:#b3402f; --side:#eef1f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#16181c; --fg:#e6e8eb; --muted:#9aa3ae; --line:#9aa3ae; --card:#1e2126; --border:#363b44;
+    --proc:#1f2733; --proc-b:#6ea3e0; --dec:#33290f; --dec-b:#d9a53a; --term:#16301f; --term-b:#5fbd85;
+    --err:#3a1a16; --err-b:#e5796a; --side:#252a32;
+  }
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif; line-height:1.7; }
+main { max-width:960px; margin:0 auto; padding:32px 16px 64px; }
+h1 { font-size:1.5rem; margin:0 0 4px; }
+h2 { font-size:1.1rem; margin:40px 0 12px; }
+p.lead { color:var(--muted); margin:0 0 24px; }
+.chart { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px; overflow-x:auto; }
+svg { display:block; width:100%; min-width:640px; height:auto; }
+.proc { fill:var(--proc); stroke:var(--proc-b); stroke-width:1.5; }
+.proc.side { fill:var(--side); }
+.dec { fill:var(--dec); stroke:var(--dec-b); stroke-width:1.5; }
+.term { fill:var(--term); stroke:var(--term-b); stroke-width:1.5; }
+.term.err { fill:var(--err); stroke:var(--err-b); }
+.ln { fill:none; stroke:var(--line); stroke-width:1.5; }
+#a path { fill:var(--line); }
+text { fill:var(--fg); }
+.t { font-size:14px; text-anchor:middle; }
+.fn { font-size:12px; text-anchor:middle; fill:var(--muted); font-family:ui-monospace,Menlo,Consolas,monospace; }
+.lab { font-size:12px; fill:var(--muted); }
+.legend { display:flex; flex-wrap:wrap; gap:8px 20px; margin:12px 0 0; padding:0; list-style:none; font-size:.85rem; color:var(--muted); }
+.legend span { display:inline-block; width:22px; height:12px; margin-right:6px; vertical-align:-1px; border:1.5px solid; }
+.wrap { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:.9rem; background:var(--card); }
+th,td { border:1px solid var(--border); padding:8px 10px; text-align:left; vertical-align:top; }
+th { background:var(--side); white-space:nowrap; }
+code { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.85em; }
+</style>
+</head>
+<body>
+<main>
+<h1>音声文字起こし 処理フロー</h1>
+<p class="lead"><code>transcribe_folder.py</code> が、指定フォルダ内の音声ファイルをすべて文字起こしするまでの流れ。各処理の下段は対応する関数名。</p>
+<div class="chart">
+<svg viewBox="0 0 880 1445" role="img" aria-label="フォルダ内の音声ファイルを順に文字起こしする処理のフローチャート">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="term" x="300.0" y="10.0" width="200" height="40" rx="20.0"/>
+<text class="t" x="400" y="35">開始</text>
+<path class="ln" d="M400,50 L400,79" marker-end="url(#a)"/>
+<rect class="proc" x="270.0" y="79.0" width="260" height="52" rx="6"/>
+<text class="t" x="400" y="101">コマンドライン引数を解析</text>
+<text class="fn" x="400" y="120">main / build_parser</text>
+<path class="ln" d="M400,131 L400,159" marker-end="url(#a)"/>
+<polygon class="dec" points="400,159 540,205 400,251 260,205"/>
+<text class="t" x="400" y="202">入力フォルダは</text><text class="t" x="400" y="220">存在するか</text>
+<path class="ln" d="M540,205 L610,205" marker-end="url(#a)"/>
+<text class="lab" x="565" y="198" text-anchor="middle">いいえ</text>
+<rect class="term err" x="610.0" y="185.0" width="200" height="40" rx="20.0"/>
+<text class="t" x="710" y="210">終了コード 2</text>
+<path class="ln" d="M400,251 L400,279" marker-end="url(#a)"/>
+<text class="lab" x="410" y="270" text-anchor="start">はい</text>
+<rect class="proc" x="270.0" y="279.0" width="260" height="52" rx="6"/>
+<text class="t" x="400" y="301">音声ファイルを探索</text>
+<text class="fn" x="400" y="320">find_audio_files</text>
+<path class="ln" d="M400,331 L400,359" marker-end="url(#a)"/>
+<polygon class="dec" points="400,359 540,405 400,451 260,405"/>
+<text class="t" x="400" y="402">未処理のファイルが</text><text class="t" x="400" y="420">残っているか</text>
+<path class="ln" d="M400,451 L400,479" marker-end="url(#a)"/>
+<text class="lab" x="410" y="470" text-anchor="start">はい</text>
+<rect class="proc" x="270.0" y="479.0" width="260" height="52" rx="6"/>
+<text class="t" x="400" y="501">出力先のパスを決定</text>
+<text class="fn" x="400" y="520">output_paths</text>
+<path class="ln" d="M400,531 L400,559" marker-end="url(#a)"/>
+<polygon class="dec" points="400,559 540,605 400,651 260,605"/>
+<text class="t" x="400" y="602">出力が揃っていて</text><text class="t" x="400" y="620">上書き指定なしか</text>
+<path class="ln" d="M260,605 L220,605" marker-end="url(#a)"/>
+<text class="lab" x="240" y="598" text-anchor="middle">はい</text>
+<rect class="proc side" x="40.0" y="583.0" width="180" height="44" rx="6"/>
+<text class="t" x="130" y="610">スキップを記録</text>
+<path class="ln" d="M400,651 L400,669" marker-end="url(#a)"/>
+<text class="lab" x="410" y="664" text-anchor="start">いいえ</text>
+<polygon class="dec" points="400,669 540,715 400,761 260,715"/>
+<text class="t" x="400" y="712">モデルは</text><text class="t" x="400" y="730">読み込み済みか</text>
+<path class="ln" d="M540,715 L590,715" marker-end="url(#a)"/>
+<text class="lab" x="565" y="708" text-anchor="middle">いいえ</text>
+<rect class="proc" x="590.0" y="689.0" width="240" height="52" rx="6"/>
+<text class="t" x="710" y="711">モデルを読み込む</text>
+<text class="fn" x="710" y="730">load_model (large-v3)</text>
+<path class="ln" d="M710,741 L710,779" marker-end="url(#a)"/>
+<polygon class="dec" points="710,779 820,820 710,861 600,820"/>
+<text class="t" x="710" y="817">読み込みに</text><text class="t" x="710" y="835">成功したか</text>
+<path class="ln" d="M600,820 L530,820" marker-end="url(#a)"/>
+<text class="lab" x="580" y="813" text-anchor="middle">はい</text>
+<path class="ln" d="M710,861 L710,889" marker-end="url(#a)"/>
+<text class="lab" x="720" y="880" text-anchor="start">いいえ</text>
+<rect class="term err" x="610.0" y="890.0" width="200" height="40" rx="20.0"/>
+<text class="t" x="710" y="915">終了コード 3</text>
+<path class="ln" d="M400,761 L400,794" marker-end="url(#a)"/>
+<text class="lab" x="410" y="782" text-anchor="start">はい</text>
+<rect class="proc" x="270.0" y="794.0" width="260" height="52" rx="6"/>
+<text class="t" x="400" y="816">文字起こし (無音除去・言語判定)</text>
+<text class="fn" x="400" y="835">transcribe_file</text>
+<path class="ln" d="M400,846 L400,884" marker-end="url(#a)"/>
+<rect class="proc" x="270.0" y="884.0" width="260" height="52" rx="6"/>
+<text class="t" x="400" y="906">TXT・SRT・JSON を書き込む</text>
+<text class="fn" x="400" y="925">write_outputs</text>
+<path class="ln" d="M400,936 L400,969" marker-end="url(#a)"/>
+<polygon class="dec" points="400,969 540,1015 400,1061 260,1015"/>
+<text class="t" x="400" y="1012">例外が</text><text class="t" x="400" y="1030">発生したか</text>
+<path class="ln" d="M260,1015 L220,1015" marker-end="url(#a)"/>
+<text class="lab" x="240" y="1008" text-anchor="middle">はい</text>
+<rect class="proc side" x="40.0" y="993.0" width="180" height="44" rx="6"/>
+<text class="t" x="130" y="1020">失敗を記録</text>
+<path class="ln" d="M400,1061 L400,1089" marker-end="url(#a)"/>
+<text class="lab" x="410" y="1080" text-anchor="start">いいえ</text>
+<rect class="proc" x="270.0" y="1089.0" width="260" height="52" rx="6"/>
+<text class="t" x="400" y="1120">成功を記録</text>
+<path class="ln" d="M270,1115 L30,1115 L30,405 L260,405" marker-end="url(#a)"/>
+<path class="ln" d="M40,1015 L30,1015"/>
+<path class="ln" d="M40,605 L30,605"/>
+<text class="lab" x="38" y="395" text-anchor="start">次のファイルへ</text>
+<path class="ln" d="M540,405 L856,405 L856,1215 L530,1215" marker-end="url(#a)"/>
+<text class="lab" x="565" y="398" text-anchor="middle">いいえ</text>
+<rect class="proc" x="270.0" y="1189.0" width="260" height="52" rx="6"/>
+<text class="t" x="400" y="1211">結果を集計して表示</text>
+<text class="fn" x="400" y="1230">main</text>
+<path class="ln" d="M400,1241 L400,1269" marker-end="url(#a)"/>
+<polygon class="dec" points="400,1269 540,1315 400,1361 260,1315"/>
+<text class="t" x="400" y="1312">失敗が 1 件以上</text><text class="t" x="400" y="1330">あるか</text>
+<path class="ln" d="M540,1315 L610,1315" marker-end="url(#a)"/>
+<text class="lab" x="565" y="1308" text-anchor="middle">はい</text>
+<rect class="term err" x="610.0" y="1295.0" width="200" height="40" rx="20.0"/>
+<text class="t" x="710" y="1320">終了コード 1</text>
+<path class="ln" d="M400,1361 L400,1390" marker-end="url(#a)"/>
+<text class="lab" x="410" y="1380" text-anchor="start">いいえ</text>
+<rect class="term" x="300.0" y="1390.0" width="200" height="40" rx="20.0"/>
+<text class="t" x="400" y="1415">終了コード 0</text>
+</svg>
+</div>
+<ul class="legend">
+<li><span style="border-radius:6px;background:var(--term);border-color:var(--term-b)"></span>開始・終了</li>
+<li><span style="background:var(--proc);border-color:var(--proc-b)"></span>処理</li>
+<li><span style="background:var(--dec);border-color:var(--dec-b)"></span>判断</li>
+<li><span style="border-radius:6px;background:var(--err);border-color:var(--err-b)"></span>異常終了</li>
+</ul>
+
+<h2>処理と関数の対応</h2>
+<div class="wrap">
+<table>
+<thead><tr><th>機能</th><th>関数</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>1. 音声ファイルの探索</td><td><code>find_audio_files</code></td><td>拡張子で音声ファイルを選び、名前順に並べる。<code>--recursive</code> でサブフォルダも対象。</td></tr>
+<tr><td>2. モデルの読み込み</td><td><code>load_model</code></td><td>faster-whisper で Whisper large-v3 を読み込む。最初に必要になった時点で 1 回だけ実行。</td></tr>
+<tr><td>3. 文字起こし</td><td><code>transcribe_file</code></td><td>無音区間の除去 (VAD)、言語の自動判定、発話区間ごとの時刻付きテキストの生成。</td></tr>
+<tr><td>4. 出力形式への変換</td><td><code>to_txt</code> / <code>to_srt</code> / <code>to_json</code></td><td>本文のみ、字幕形式、詳細情報付きの 3 形式に変換。</td></tr>
+<tr><td>5. 出力の書き込み</td><td><code>output_paths</code> / <code>write_outputs</code></td><td><code>&lt;元のファイル名&gt;.txt</code> などの名前で UTF-8 保存。一時ファイル経由で置換する。</td></tr>
+<tr><td>6. 処理済み判定</td><td><code>should_skip</code></td><td>指定形式の出力がすべてあれば再処理しない。<code>--overwrite</code> で無効化。</td></tr>
+<tr><td>7. 一括処理</td><td><code>process_folder</code></td><td>全ファイルを順に処理。1 件の失敗では止めず、成功・スキップ・失敗を集計。</td></tr>
+<tr><td>8. コマンドライン</td><td><code>main</code></td><td>引数解析と終了コードの決定。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>終了コード</h2>
+<div class="wrap">
+<table>
+<thead><tr><th>コード</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>全ファイルが成功またはスキップ (音声ファイルが 0 件の場合を含む)</td></tr>
+<tr><td>1</td><td>1 件以上のファイルで失敗</td></tr>
+<tr><td>2</td><td>入力フォルダが存在しない、または引数の誤り</td></tr>
+<tr><td>3</td><td>モデルを読み込めない</td></tr>
+</tbody>
+</table>
+</div>
+</main>
+</body>
+</html>
