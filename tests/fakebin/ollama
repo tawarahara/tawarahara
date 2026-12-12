@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# テスト用の ollama 代替。呼び出しを FAKE_LOG に記録し、FAKE_* 変数で失敗を再現する。
+echo "ollama $*" >>"$FAKE_LOG"
+S="$FAKE_STATE_DIR"
+mkdir -p "$S/models" "$S/created"
+key() { echo "${1//[\/:]/_}"; }
+case "${1:-}" in
+  serve)
+    [ "${FAKE_SERVE_FAIL:-0}" = 1 ] && exit 1
+    touch "$S/serving"
+    trap 'rm -f "$S/serving"; exit 0' TERM INT
+    while :; do sleep 0.05; done ;;
+  list)
+    [ -f "$S/serving" ] && [ "${FAKE_NEVER_READY:-0}" != 1 ] || exit 1
+    ls "$S/models" ;;
+  show) [ -f "$S/models/$(key "$2")" ] ;;
+  pull)
+    n=$(($(cat "$S/pulls" 2>/dev/null || echo 0) + 1)); echo "$n" >"$S/pulls"
+    [ "$n" -gt "${FAKE_PULL_FAILS:-0}" ] || exit 1
+    touch "$S/models/$(key "$2")" ;;
+  create)
+    [ "${FAKE_CREATE_FAIL:-0}" = 1 ] && exit 1
+    cp "$4" "$S/created/$2.Modelfile"; touch "$S/models/$(key "$2")" ;;
+  run) [ "${FAKE_RUN_FAIL:-0}" != 1 ] ;;
+  *) exit 64 ;;
+esac

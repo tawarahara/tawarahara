@@ -1,0 +1,34 @@
+# VM 型のレンタル GPU（Lambda など、Docker を自分で動かせる環境）用
+services:
+  ollama:
+    build:
+      context: .
+      args:
+        OLLAMA_IMAGE_TAG: ${OLLAMA_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAME:-qwen4-ollama:local}
+    restart: unless-stopped
+    environment:
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-huihui_ai/Qwen4-abliterated:latest}
+      MODEL_ALIAS: ${MODEL_ALIAS:-qwen4-local}
+      NUM_CTX: ${NUM_CTX:-8192}
+      SYSTEM_PROMPT: ${SYSTEM_PROMPT:-}
+      REQUIRE_GPU: ${REQUIRE_GPU:-1}
+      MIN_VRAM_MB: ${MIN_VRAM_MB:-24000}
+      PULL_RETRIES: ${PULL_RETRIES:-3}
+      WARMUP: ${WARMUP:-1}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+    ports:
+      # Ollama の API は認証を持たないため、ループバックにのみ公開する
+      - "127.0.0.1:${HOST_PORT:-11434}:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  ollama-models:

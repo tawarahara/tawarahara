@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# テスト用の nvidia-smi 代替。FAKE_GPU に出力内容（空なら GPU なし）を指定する。
+echo "nvidia-smi $*" >>"$FAKE_LOG"
+[ -n "${FAKE_GPU:-}" ] || exit 9
+printf '%s\n' "$FAKE_GPU"

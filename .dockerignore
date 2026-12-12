@@ -1,0 +1,9 @@
+.git
+tests
+docs
+sbom
+client
+scripts
+**/__pycache__
+.pytest_cache
+.env
