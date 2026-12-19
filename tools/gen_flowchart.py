@@ -2,6 +2,9 @@
 
 使い方:  python tools/gen_flowchart.py [--fragment 出力先]
   --fragment を付けると <html>/<body> タグなしの本文だけを別ファイルに出力する。
+
+入力: このファイル内の STEPS(手順の一覧)
+出力: docs/flowchart.html(図の座標は STEPS の並びから自動計算する)
 """
 
 from __future__ import annotations
@@ -15,8 +18,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CX, W = 250, 330            # 主列の中心と幅
 SIDE_X, SIDE_W = 500, 250   # 分岐先の箱
 RAIL_X = 790                # 繰り返し終端へ戻る線
+# 手順と手順の縦の間隔
 GAP = 30
 
+# フローチャートの手順を上から順に並べた一覧。1 要素が図の 1 段になる。
+# 種類: term=開始・終了、proc=処理、dec=判断、loop_start/loop_end=繰り返しの始まり・終わり、
+#       phase=区切りの見出し、side=分岐先(繰り返しの終わりへ進む箱)
+# 分岐先が None の手順は、下へ進む矢印だけを持つ。
 # (種類, 見出し, 補足, 分岐先(種類, 見出し, 補足, 分岐ラベル, 直進ラベル))
 STEPS = [
     ("term", "開始", "", None),
@@ -48,9 +56,12 @@ STEPS = [
     ("term", "終了", "失敗あり=コード 1 / なし=コード 0", None),
 ]
 
+# 種類ごとの図形の高さ
 HEIGHT = {"term": 40, "proc": 50, "dec": 78, "loop_start": 40, "loop_end": 40, "phase": 30}
 
 
+# 入力: 中心座標、見出し、補足(空文字可)。出力: 文字を描く SVG の断片。
+# 分岐: 補足あり → 見出しと補足の 2 行 / なし → 見出し 1 行を中央に置く
 def _text(x, y, title, sub, cls=""):
     if sub:
         return (f'<text x="{x}" y="{y - 7}" class="t {cls}">{escape(title)}</text>'
@@ -58,6 +69,8 @@ def _text(x, y, title, sub, cls=""):
     return f'<text x="{x}" y="{y + 1}" class="t {cls}">{escape(title)}</text>'
 
 
+# 入力: 種類、中心座標、幅、高さ。出力: 種類に応じた図形を描く SVG の断片。
+# 分岐: term=角丸、dec=ひし形、loop_start/loop_end=角を落とした六角形、その他=長方形
 def _shape(kind, cx, cy, w, h):
     x, y = cx - w / 2, cy - h / 2
     if kind == "term":
@@ -74,23 +87,30 @@ def _shape(kind, cx, cy, w, h):
     return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" class="n {cls}"/>'
 
 
+# 入力: なし(STEPS を使う)。出力: フローチャート全体の SVG 文字列。
 def svg() -> str:
+    # out: SVG の断片を描画順にためるリスト、y: 次に置く手順の上端の位置
     out, y = [], 16
+    # placed: 位置を決めた手順の一覧(種類, 見出し, 補足, 分岐先, 中心の y, 高さ)
     placed = []
     for kind, title, sub, branch in STEPS:
         h = HEIGHT[kind]
         placed.append((kind, title, sub, branch, y + h / 2, h))
         y += h + GAP
+    # total_h: 図全体の高さ
     total_h = y - GAP + 16
 
     # 繰り返し終端の位置(分岐先から戻る線の行き先)
+    # loop_end_y: 繰り返しの始まりの番号 → 対応する終わりの y 位置
     loop_end_y = {}
+    # pending: まだ終わりが見つかっていない繰り返しの始まりの番号(入れ子に対応)
     pending = []
     for i, (kind, *_rest, cy, h) in enumerate(placed):
         if kind == "loop_start":
             pending.append(i)
         elif kind == "loop_end":
             loop_end_y[pending.pop()] = cy
+    # loop_of: 手順の番号 → その手順が属する繰り返しの始まりの番号(属さなければ None)
     current_loop, loop_of = None, {}
     for i, (kind, *_r) in enumerate(placed):
         if kind == "loop_start":
@@ -100,6 +120,7 @@ def svg() -> str:
         loop_of[i] = current_loop
 
     for i, (kind, title, sub, branch, cy, h) in enumerate(placed):
+        # 分岐: 区切りの見出し → 破線と見出しを描く / それ以外 → 図形と文字を描く
         if kind == "phase":
             out.append(f'<line x1="20" y1="{cy}" x2="{RAIL_X + 20}" y2="{cy}" class="rule"/>')
             out.append(f'<rect x="{CX - 80}" y="{cy - 13}" width="160" height="26" rx="13" class="phase"/>')
@@ -108,10 +129,12 @@ def svg() -> str:
             out.append(_shape(kind, CX, cy, W, h))
             out.append(_text(CX, cy, title, sub))
         # 次の手順への矢印
+        # 分岐: 最後の手順でなければ、次の手順へ下向きの矢印を描く
         if i + 1 < len(placed):
             ny, nh = placed[i + 1][4], placed[i + 1][5]
             out.append(f'<line x1="{CX}" y1="{cy + h / 2}" x2="{CX}" y2="{ny - nh / 2 - 2}" '
                        f'class="e" marker-end="url(#a)"/>')
+        # 分岐: 分岐先あり → 右向きの矢印、分岐ラベル、分岐先の箱を描く
         if branch:
             bkind, btitle, bsub, blabel, slabel = branch
             bh = 46 if bsub else 38
@@ -122,6 +145,8 @@ def svg() -> str:
             out.append(f'<text x="{CX + 10}" y="{cy + h / 2 + 15}" class="l">{escape(slabel)}</text>')
             out.append(_shape(bkind, bcx, cy, SIDE_W, bh))
             out.append(_text(bcx, cy, btitle, bsub))
+            # 分岐: 分岐先が side → 右端の線を通って、属する繰り返しの終わりへ戻る矢印を描く。
+            # term(終了)の場合は戻らないため線を描かない
             if bkind == "side":
                 ey = loop_end_y[loop_of[i]]
                 out.append(f'<polyline points="{SIDE_X + SIDE_W},{cy} {RAIL_X},{cy} {RAIL_X},{ey} '
@@ -134,6 +159,7 @@ def svg() -> str:
             '</marker></defs>' + "".join(out) + "</svg>")
 
 
+# ページの見た目(CSS)。色は :root の変数で定義し、明るい配色と暗い配色を切り替える
 STYLE = """
 /* レイアウト: 1列の文書。上に概要、中央に横スクロール可能な図、下に凡例と状態表 */
 :root {
@@ -204,6 +230,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--bor
 th { color: var(--muted); font-weight: 600; white-space: nowrap; }
 """
 
+# ページ本文の HTML。__SVG__ の位置にフローチャートを差し込む
 BODY = """
 <div class="wrap">
   <header>
@@ -245,6 +272,7 @@ BODY = """
 </div>
 """
 
+# <head> に入れる文字コード、表示幅、題名などの指定
 HEAD = ('<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
         '<title>再発注フローチャート</title>\n'
         '<meta name="claude:viewport-fit-sides" content="cover">\n'
@@ -252,22 +280,26 @@ HEAD = ('<meta charset="utf-8">\n<meta name="viewport" content="width=device-wid
         'プログラムの処理フローチャート。設定読み込み、認証、期限切れ注文の検出、再発注、記録の状態を示す。">\n')
 
 
+# 出力: <html>/<body> タグなしの本文だけの HTML(文字コードと表示幅の指定を除く)
 def fragment() -> str:
     head = "\n".join(l for l in HEAD.splitlines() if "charset" not in l and "viewport\"" not in l)
     return f"{head}\n<style>{STYLE}</style>\n{BODY.replace('__SVG__', svg())}"
 
 
+# 出力: 単体でブラウザーに表示できる完全な HTML 文書
 def document() -> str:
     return (f'<!doctype html>\n<html lang="ja">\n<head>\n{HEAD}<style>{STYLE}</style>\n</head>\n'
             f'<body>{BODY.replace("__SVG__", svg())}</body>\n</html>\n')
 
 
+# 入力: コマンドライン引数。出力: docs/flowchart.html を書き出す。終了コードは常に 0
 def main(argv: list[str]) -> int:
     out = os.path.join(ROOT, "docs", "flowchart.html")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write(document())
     print(f"出力しました: {out}")
+    # 分岐: --fragment の指定あり → 直後の引数のパスに本文だけの HTML も書き出す
     if "--fragment" in argv:
         path = argv[argv.index("--fragment") + 1]
         with open(path, "w", encoding="utf-8") as f:
