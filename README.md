@@ -14,6 +14,9 @@
 | `docs/gpu-providers.md` | レンタル GPU サービスの比較 |
 | `docs/flowchart.html` | フローチャート |
 | `docs/testing.md` | テストの要件・仕様・使用方法・判定基準 |
+| `docs/test-procedure.md` | テスト手順書 |
+| `docs/runpod-setup.md` | RunPod 設定手順書 |
+| `.github/workflows/docker-image.yml` | テストとイメージのビルド・登録 |
 
 ## 必要な GPU
 
@@ -39,24 +42,11 @@ docker compose logs -f ollama
 
 ログに `準備完了` が出れば利用できる。
 
-## 使い方 B: コンテナ型（RunPod、Vast.ai など、イメージを指定して起動する環境）
+## 使い方 B: RunPod（コンテナ型）
 
-これらのサービスではインスタンス自体がコンテナのため、`docker compose` は使えない。イメージをレジストリに登録して指定する。
+`docs/runpod-setup.md` の手順に従う。イメージは GitHub Actions が `ghcr.io/tawarahara/tawarahara` に登録する。RunPod 上では、モデルを `/workspace/ollama` に保存し、`PUBLIC_KEY` が渡されると SSH サーバーを起動する。
 
-```bash
-docker build -t <レジストリ>/qwen4-ollama:0.1.0 .
-```
-
-```bash
-docker push <レジストリ>/qwen4-ollama:0.1.0
-```
-
-サービス側の設定:
-
-- イメージ: 上で登録したもの
-- 環境変数: `.env.example` の項目（必要なものだけ）
-- 永続ボリューム: `/root/.ollama` にマウント（モデルの再取得を避ける）
-- ディスク: 60GB 以上
+Vast.ai など他のコンテナ型サービスでも同じイメージを使える。永続ボリュームは `/root/.ollama` にマウントする。
 
 ## 接続
 
@@ -76,7 +66,7 @@ python3 client/chat.py
 
 OpenAI 互換 API（`http://127.0.0.1:11434/v1`）も使える。モデル名は `MODEL_ALIAS`（既定 `qwen4-local`）。
 
-RunPod の HTTP プロキシ URL でポートを公開すると、URL を知る第三者が認証なしで利用できる点に注意。
+RunPod の Expose HTTP Ports で 11434 を公開すると、URL を知る第三者が認証なしで利用できるため、公開しない。
 
 ## 設定項目
 
@@ -92,6 +82,8 @@ RunPod の HTTP プロキシ URL でポートを公開すると、URL を知る�
 | `READY_TIMEOUT` | `60` | サーバー応答待ちの秒数 |
 | `WARMUP` | `1` | 起動時にモデルを VRAM へ読み込む |
 | `OLLAMA_KEEP_ALIVE` | `30m` | モデルを VRAM に保持する時間 |
+| `PUBLIC_KEY` | なし | 指定すると公開鍵認証のみの SSH サーバーを起動（RunPod が自動で設定） |
+| `OLLAMA_MODELS` | RunPod では `/workspace/ollama` | モデルの保存先 |
 
 終了コード: 2=設定不正、3=GPU なし、4=サーバー起動失敗、5=モデル取得失敗、6=モデル登録失敗。
 
@@ -109,4 +101,4 @@ python3 -m pytest
 python3 scripts/generate_sbom.py
 ```
 
-詳細は `docs/testing.md` を参照。
+手順は `docs/test-procedure.md`、各テストの仕様は `docs/testing.md` を参照。

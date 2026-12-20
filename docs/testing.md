@@ -4,11 +4,13 @@
 
 | 種類 | コマンド | 実行場所 | 前提 |
 |---|---|---|---|
-| 単体・静的テスト（T-01〜T-24） | `python3 -m pytest` | 任意の PC（GPU 不要） | Python 3.10 以上、bash、`pip install -r requirements-dev.txt` |
+| 単体・静的テスト（T-01〜T-24、T-28〜T-30） | `python3 -m pytest` | 任意の PC（GPU 不要） | Python 3.10 以上、bash、`pip install -r requirements-dev.txt` |
 | 実機結合テスト（T-25〜T-27） | `OLLAMA_BASE_URL=http://127.0.0.1:11434 python3 -m pytest -m integration` | レンタル GPU 上、または SSH トンネル接続中の PC | コンテナが準備完了の状態 |
 | 特定のテストのみ | `python3 -m pytest -k t08` | 同上 | 同上 |
 
 単体テストでは `tests/fakebin/` の代替コマンド（`ollama`、`nvidia-smi`）と `tests/mock_ollama.py` の代替 API サーバーを使うため、GPU もモデルも不要。T-21 は `docker` コマンドがない環境では省略される。
+
+実施の手順は `docs/test-procedure.md` を参照。
 
 全体の判定基準: `pytest` の終了コードが 0（失敗 0 件）。
 
@@ -43,11 +45,14 @@
 | T-25 | 実機: モデル登録 | 実サーバーに別名モデルがある | `/api/version`、`/api/tags` | 版を返し、一覧に別名がある | `tests/test_integration.py` |
 | T-26 | 実機: 文章生成 | 実際に応答を生成する | 短い質問を送信 | 空でない応答 | 同上 |
 | T-27 | 実機: GPU 使用 | モデルが VRAM に載っている | 生成後に `/api/ps` | `size_vram` が 0 より大きい | 同上 |
+| T-28 | SSH サーバー起動 | 公開鍵が渡されたら公開鍵認証のみで SSH を受け付ける | `PUBLIC_KEY` を指定 | `authorized_keys` に鍵が書かれ権限 600（ディレクトリ 700）。sshd を 1 回、パスワード認証無効で起動 | `tests/test_entrypoint.py` |
+| T-29 | SSH サーバー（任意） | 公開鍵がなければ起動しない。準備の失敗では止まらない | `PUBLIC_KEY` なし／ホスト鍵の生成が失敗 | sshd を起動しない。どちらも準備完了まで進む | 同上 |
+| T-30 | モデル保存先（RunPod） | RunPod では永続ボリュームに保存する。明示指定を優先する | `RUNPOD_POD_ID` あり＋ `/workspace` あり／`OLLAMA_MODELS` 指定／どちらもなし | 保存先が順に `/workspace/ollama`、指定値、未設定 | 同上 |
 
-## 実施結果（2026-12-12、開発環境）
+## 実施結果（2026-12-20、開発環境）
 
 | 範囲 | 結果 |
 |---|---|
-| T-01〜T-24 | 35 件成功（T-02、T-13、T-22 は複数条件を含む） |
+| T-01〜T-24、T-28〜T-30 | 40 件成功（T-02、T-13、T-22 は複数条件を含む） |
 | T-25〜T-27 | 未実施（GPU と実サーバーが必要） |
 | イメージのビルド | 未実施（開発環境から Docker Hub に接続できないため） |

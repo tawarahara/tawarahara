@@ -26,11 +26,16 @@ class Entrypoint:
         self.log = tmp_path / "calls.log"
         self.ready = tmp_path / "ready"
         self.modelfile = tmp_path / "Modelfile"
+        self.home = tmp_path / "home"
+        self.home.mkdir()
+        self.workspace = tmp_path / "workspace"
         self.env = {
             "PATH": f"{ROOT / 'tests' / 'fakebin'}:{os.environ['PATH']}",
             "FAKE_LOG": str(self.log), "FAKE_STATE_DIR": str(self.state), "FAKE_GPU": GPU_48G,
             "READY_FILE": str(self.ready), "MODELFILE_PATH": str(self.modelfile),
             "READY_INTERVAL": "0.05", "READY_TIMEOUT": "2", "PULL_BACKOFF_SEC": "0",
+            "HOME": str(self.home), "WORKSPACE_DIR": str(self.workspace),
+            "SSHD_BIN": str(ROOT / "tests" / "fakebin" / "sshd"),
         }
         self.proc = None
 

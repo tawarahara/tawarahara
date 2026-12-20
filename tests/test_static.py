@@ -12,7 +12,8 @@ def test_t19_dockerfile():
     text = (ROOT / "Dockerfile").read_text()
     assert "FROM ollama/ollama:${OLLAMA_IMAGE_TAG}" in text
     assert 'ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]' in text
-    assert "HEALTHCHECK" in text and "EXPOSE 11434" in text
+    assert "HEALTHCHECK" in text and "EXPOSE 11434 22" in text
+    assert "openssh-server" in text
     assert "OLLAMA_HOST=0.0.0.0:11434" in text
     for f in ("docker/entrypoint.sh", "docker/healthcheck.sh"):
         assert f"COPY --chmod=755 {f}" in text and (ROOT / f).exists()
@@ -36,7 +37,8 @@ def test_t21_compose_config():
 
 
 @pytest.mark.parametrize("script", ["docker/entrypoint.sh", "docker/healthcheck.sh",
-                                    "tests/fakebin/ollama", "tests/fakebin/nvidia-smi"])
+                                    "tests/fakebin/ollama", "tests/fakebin/nvidia-smi",
+                                    "tests/fakebin/sshd", "tests/fakebin/ssh-keygen"])
 def test_t22_shell_syntax(script):
     """T-22 シェルスクリプトの構文"""
     assert subprocess.run(["bash", "-n", str(ROOT / script)]).returncode == 0

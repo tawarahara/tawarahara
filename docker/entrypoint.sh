@@ -16,6 +16,9 @@ READY_INTERVAL="${READY_INTERVAL:-1}"
 WARMUP="${WARMUP:-1}"
 READY_FILE="${READY_FILE:-/tmp/ollama-ready}"
 MODELFILE_PATH="${MODELFILE_PATH:-/tmp/Modelfile}"
+PUBLIC_KEY="${PUBLIC_KEY:-}"
+WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
+SSHD_PID=""
 SERVER_PID=""
 
 log() { printf '[entrypoint] %s\n' "$*" >&2; }
@@ -27,6 +30,7 @@ stop_server() {
     kill -TERM "$SERVER_PID" 2>/dev/null || true
     wait "$SERVER_PID" 2>/dev/null || true
   fi
+  if [ -n "$SSHD_PID" ]; then kill -TERM "$SSHD_PID" 2>/dev/null || true; fi
 }
 
 is_uint() { [[ "$1" =~ ^[0-9]+$ ]]; }
@@ -58,6 +62,29 @@ check_gpu() {
     die 3 "GPU を検出できない（nvidia-smi 失敗）。CPU で続行するなら REQUIRE_GPU=0"
   else
     log "WARN: GPU を検出できない。CPU で続行"
+  fi
+}
+
+# RunPod: 永続ボリューム（/workspace）にモデルを保存する
+select_model_dir() {
+  if [ -z "${OLLAMA_MODELS:-}" ] && [ -n "${RUNPOD_POD_ID:-}" ] && [ -d "$WORKSPACE_DIR" ]; then
+    export OLLAMA_MODELS="$WORKSPACE_DIR/ollama"
+    mkdir -p "$OLLAMA_MODELS"
+    log "モデル保存先: $OLLAMA_MODELS"
+  fi
+}
+
+# PUBLIC_KEY が渡されたら公開鍵認証のみの SSH サーバーを起動する（失敗しても続行）
+start_sshd() {
+  [ -n "$PUBLIC_KEY" ] || return 0
+  if mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh" \
+    && printf '%s\n' "$PUBLIC_KEY" >"$HOME/.ssh/authorized_keys" && chmod 600 "$HOME/.ssh/authorized_keys" \
+    && ssh-keygen -A >/dev/null 2>&1; then
+    "${SSHD_BIN:-/usr/sbin/sshd}" -D -e -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no &
+    SSHD_PID=$!
+    log "SSH サーバーを起動（公開鍵認証のみ）"
+  else
+    log "WARN: SSH サーバーの準備に失敗。SSH 接続は使えない"
   fi
 }
 
@@ -110,6 +137,8 @@ trap on_signal TERM INT
 rm -f "$READY_FILE"
 validate_config
 check_gpu
+select_model_dir
+start_sshd
 start_server
 pull_model
 create_alias

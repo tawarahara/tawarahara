@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:c634aaca-12f0-440d-af23-df3e0b200257",
+  "serialNumber": "urn:uuid:b07fbca8-4d74-4f12-aa51-c8be208ef13f",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-12T03:53:01Z",
+    "timestamp": "2026-12-20T08:17:12Z",
     "tools": {
       "components": [
         {
@@ -76,6 +76,14 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:deb/ubuntu/openssh-server",
+      "name": "openssh-server",
+      "purl": "pkg:deb/ubuntu/openssh-server",
+      "scope": "required",
+      "description": "ビルド時に apt で追加する OS パッケージ（版はベースイメージの配布元に依存）"
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:pypi/pytest@9.1.1",
       "name": "pytest",
       "purl": "pkg:pypi/pytest@9.1.1",
@@ -98,7 +106,8 @@
       "ref": "pkg:generic/qwen4-ollama@0.1.0",
       "dependsOn": [
         "pkg:docker/ollama/ollama@latest",
-        "ollama:huihui_ai/Qwen4-abliterated:latest"
+        "ollama:huihui_ai/Qwen4-abliterated:latest",
+        "pkg:deb/ubuntu/openssh-server"
       ]
     },
     {
@@ -107,6 +116,10 @@
     },
     {
       "ref": "ollama:huihui_ai/Qwen4-abliterated:latest",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:deb/ubuntu/openssh-server",
       "dependsOn": []
     },
     {

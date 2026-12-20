@@ -11,7 +11,8 @@ REQS = (ROOT / "requirements-dev.txt").read_text()
 def test_t23_build_sbom():
     """T-23 CycloneDX 1.6 の必須項目と構成要素"""
     assert g.parse_dockerfile(DOCKERFILE) == {
-        "image": "ollama/ollama", "tag": "latest", "model": "huihui_ai/Qwen4-abliterated:latest"}
+        "image": "ollama/ollama", "tag": "latest", "model": "huihui_ai/Qwen4-abliterated:latest",
+        "apt": ["openssh-server"]}
     assert g.parse_requirements("a>=1\n# c\nB[x]==2 # d\n") == ["a", "B"]
     sbom = g.build_sbom(DOCKERFILE, REQS)
     assert sbom["bomFormat"] == "CycloneDX" and sbom["specVersion"] == "1.6"
@@ -19,7 +20,7 @@ def test_t23_build_sbom():
     types = {c["name"]: c["type"] for c in sbom["components"]}
     assert types["ollama/ollama"] == "container"
     assert types["huihui_ai/Qwen4-abliterated"] == "machine-learning-model"
-    assert types["pytest"] == "library"
+    assert types["pytest"] == "library" and types["openssh-server"] == "library"
     refs = [c["bom-ref"] for c in sbom["components"]] + [sbom["metadata"]["component"]["bom-ref"]]
     assert len(refs) == len(set(refs))
     assert {d["ref"] for d in sbom["dependencies"]} == set(refs)

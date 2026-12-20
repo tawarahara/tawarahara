@@ -7,6 +7,7 @@ key() { echo "${1//[\/:]/_}"; }
 case "${1:-}" in
   serve)
     [ "${FAKE_SERVE_FAIL:-0}" = 1 ] && exit 1
+    echo "${OLLAMA_MODELS:-}" >"$S/models_dir"
     touch "$S/serving"
     trap 'rm -f "$S/serving"; exit 0' TERM INT
     while :; do sleep 0.05; done ;;

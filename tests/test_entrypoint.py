@@ -1,4 +1,4 @@
-"""T-01〜T-12: 起動スクリプト docker/entrypoint.sh"""
+"""T-01〜T-12、T-28〜T-30: 起動スクリプト docker/entrypoint.sh"""
 import signal
 
 import pytest
@@ -106,3 +106,46 @@ def test_t12_graceful_shutdown_and_warmup_failure(ep):
     assert ep.proc.wait(timeout=5) == 0
     assert not ep.ready.exists()
     assert not (ep.state / "serving").exists()
+
+
+KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForTest user@pc"
+
+
+def test_t28_sshd_started_with_public_key(ep):
+    """T-28 PUBLIC_KEY あり: 鍵を登録し、公開鍵認証のみの SSH サーバーを起動"""
+    ep.start(PUBLIC_KEY=KEY)
+    assert ep.wait_ready()
+    auth = ep.home / ".ssh" / "authorized_keys"
+    assert auth.read_text() == KEY + "\n"
+    assert oct(auth.stat().st_mode & 0o777) == "0o600"
+    assert oct((ep.home / ".ssh").stat().st_mode & 0o777) == "0o700"
+    sshd = [c for c in ep.calls() if c.startswith("sshd ")]
+    assert len(sshd) == 1 and "PasswordAuthentication=no" in sshd[0]
+
+
+def test_t29_sshd_optional(ep):
+    """T-29 PUBLIC_KEY なし: SSH サーバーを起動しない。鍵生成の失敗では止まらない"""
+    ep.start()
+    assert ep.wait_ready()
+    assert not any(c.startswith(("sshd", "ssh-keygen")) for c in ep.calls())
+    ep.stop()
+    ep.start(PUBLIC_KEY=KEY, FAKE_KEYGEN_FAIL="1")
+    assert ep.wait_ready()
+    assert not any(c.startswith("sshd ") for c in ep.calls())
+
+
+def test_t30_runpod_model_dir(ep):
+    """T-30 RunPod: /workspace があればモデル保存先をその下にする。明示指定は優先"""
+    ep.workspace.mkdir()
+    ep.start(RUNPOD_POD_ID="abc123")
+    assert ep.wait_ready()
+    assert (ep.state / "models_dir").read_text().strip() == str(ep.workspace / "ollama")
+    assert (ep.workspace / "ollama").is_dir()
+    ep.stop()
+    ep.start(RUNPOD_POD_ID="abc123", OLLAMA_MODELS="/custom")
+    assert ep.wait_ready()
+    assert (ep.state / "models_dir").read_text().strip() == "/custom"
+    ep.stop()
+    ep.start()
+    assert ep.wait_ready()
+    assert (ep.state / "models_dir").read_text().strip() == ""

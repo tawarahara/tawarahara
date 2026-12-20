@@ -1,0 +1,44 @@
+name: docker-image
+
+# ブランチへの push: ビルドとテストのみ / v* タグの push・手動実行: GHCR にイメージを登録
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths: ["Dockerfile", "docker/**", "tests/**", "client/**", "scripts/**", ".github/workflows/docker-image.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python3 -m pytest
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: |
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then echo "tag=${GITHUB_REF_NAME#v}" >>"$GITHUB_OUTPUT"; else echo "tag=latest" >>"$GITHUB_OUTPUT"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo "push=true" >>"$GITHUB_OUTPUT"; else echo "push=false" >>"$GITHUB_OUTPUT"; fi
+      - run: docker build -t "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}" .
+      - name: SSH サーバーと起動スクリプトがイメージに入っていることを確認
+        run: |
+          docker run --rm --entrypoint bash "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}" -c \
+            'test -x /usr/sbin/sshd && bash -n /usr/local/bin/entrypoint.sh && ollama --version'
+      - if: steps.meta.outputs.push == 'true'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}"

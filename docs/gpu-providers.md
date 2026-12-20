@@ -15,7 +15,7 @@
 | 形態 | 該当サービス | 使う手順 |
 |---|---|---|
 | VM 型 | Lambda、Paperspace | README の「使い方 A」（`docker compose up`） |
-| コンテナ型 | RunPod、Vast.ai | README の「使い方 B」（イメージをレジストリに登録して指定） |
+| コンテナ型 | RunPod、Vast.ai | `docs/runpod-setup.md`（RunPod を主な対象とする） |
 | Kubernetes | CoreWeave | 同じイメージを Deployment で配置（マニフェストは本リポジトリの対象外） |
 
 ## 選び方
@@ -28,7 +28,6 @@
 
 - この作業環境からは各社の公式ページを開けず、料金と仕様は検索結果の要約に基づく。
 - `ollama/ollama` イメージの最新バージョンと、Qwen4 に必要な最低バージョン（比較サイトでは 0.40.21 以上との記載）は公式情報で確認できていない。ビルド時に最新版を使い、`OLLAMA_IMAGE_TAG` で固定すること。
-- RunPod で SSH のポート転送を使う際にイメージ側へ SSH サーバーが必要かは未確認。
 
 ## 出典
 

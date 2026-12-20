@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """プロジェクトの構成要素から CycloneDX 1.6 形式の SBOM を生成する。
 
-対象: ベースイメージ、LLM モデル（派生元を含む）、開発用 Python パッケージ。
+対象: ベースイメージ、apt で追加する OS パッケージ、LLM モデル（派生元を含む）、開発用 Python パッケージ。
 イメージ内部の OS パッケージまで含めた SBOM は、ビルド後に
 `syft <イメージ名> -o cyclonedx-json` で別途生成する。
 
@@ -34,7 +34,10 @@ def parse_dockerfile(text: str) -> dict:
     model = re.search(r"OLLAMA_MODEL=(\S+)", text)
     if not model:
         raise ValueError("Dockerfile に OLLAMA_MODEL がない")
-    return {"image": name, "tag": tag or "latest", "model": model.group(1)}
+    apt = []
+    for m2 in re.finditer(r"apt-get install((?:\s+-\S+)*)((?:\s+[a-z0-9][a-z0-9.+-]*)+)", text):
+        apt += m2.group(2).split()
+    return {"image": name, "tag": tag or "latest", "model": model.group(1), "apt": apt}
 
 
 def parse_requirements(text: str) -> list[str]:
@@ -74,6 +77,12 @@ def build_sbom(dockerfile: str, requirements: str, version: str = "0.1.0") -> di
               "licenses": [{"license": {"id": BASE_MODEL["license"]}}],
               "externalReferences": [{"type": "website", "url": BASE_MODEL["url"]}]}]}},
     ]
+    apt_refs = []
+    for name in d["apt"]:
+        ref = f"pkg:deb/ubuntu/{name}"
+        components.append({"type": "library", "bom-ref": ref, "name": name, "purl": ref, "scope": "required",
+                           "description": "ビルド時に apt で追加する OS パッケージ（版はベースイメージの配布元に依存）"})
+        apt_refs.append(ref)
     dev_refs = []
     for name in parse_requirements(requirements):
         ver = installed_version(name)
@@ -98,10 +107,10 @@ def build_sbom(dockerfile: str, requirements: str, version: str = "0.1.0") -> di
         },
         "components": components,
         "dependencies": [
-            {"ref": app_ref, "dependsOn": [image_ref, model_ref]},
+            {"ref": app_ref, "dependsOn": [image_ref, model_ref, *apt_refs]},
             {"ref": image_ref, "dependsOn": []},
             {"ref": model_ref, "dependsOn": []},
-            *({"ref": r, "dependsOn": []} for r in dev_refs),
+            *({"ref": r, "dependsOn": []} for r in apt_refs + dev_refs),
         ],
     }
 

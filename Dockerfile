@@ -4,6 +4,12 @@
 ARG OLLAMA_IMAGE_TAG=latest
 FROM ollama/ollama:${OLLAMA_IMAGE_TAG}
 
+# RunPod などコンテナ型サービスで SSH 接続（ポート転送）を使うための SSH サーバー
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssh-server \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /run/sshd
+
 ENV OLLAMA_HOST=0.0.0.0:11434 \
     OLLAMA_MODEL=huihui_ai/Qwen4-abliterated:latest \
     MODEL_ALIAS=qwen4-local \
@@ -14,7 +20,7 @@ ENV OLLAMA_HOST=0.0.0.0:11434 \
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --chmod=755 docker/healthcheck.sh /usr/local/bin/healthcheck.sh
 
-EXPOSE 11434
+EXPOSE 11434 22
 VOLUME ["/root/.ollama"]
 
 # モデルの初回ダウンロード（数十GB）を見込んで start-period を長く取る

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# テスト用の ssh-keygen 代替
+echo "ssh-keygen $*" >>"$FAKE_LOG"
+[ "${FAKE_KEYGEN_FAIL:-0}" != 1 ]
